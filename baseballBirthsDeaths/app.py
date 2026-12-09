@@ -1,6 +1,7 @@
 from pathlib import Path
 from flask import Flask, render_template, jsonify
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import select
 
 app = Flask(__name__)
 
@@ -79,44 +80,32 @@ def home():
     """Render Home Page."""
     return render_template("index.html")
 
-
 @app.route("/birthYear")
 def stats_data():
-    """Return birthYear"""
-    #get entire table, and print everything using "results"
-    #match return (result) with original csv to see if everything will print
-    # Query for the necessary data
-    results = db.session.query(Baseball.birthYear, Baseball.nameFirst, Baseball.nameLast, 
-        Baseball.BLat, Baseball.BLng, Baseball.birthCountry, Baseball.deathYear,
-        Baseball.birthCity, Baseball.Flag).\
-        order_by(Baseball.birthYear.desc()).\
+    """Return player birthplace data."""
+
+    results = (
+        db.session.query(
+            Baseball.birthYear,
+            Baseball.nameFirst,
+            Baseball.nameLast,
+            Baseball.BLat,
+            Baseball.BLng,
+            Baseball.birthCountry,
+            Baseball.deathYear,
+            Baseball.birthCity,
+            Baseball.Flag,
+        )
         .filter(
             Baseball.BLat.is_not(None),
             Baseball.BLng.is_not(None),
             Baseball.BLat.between(-90, 90),
             Baseball.BLng.between(-180, 180),
-        ).all()
+        )
+        .order_by(Baseball.birthYear.desc())
+        .all()
+    )
 
-    # Create lists from the query results
-    nameLast = [result[0] for result in results]
-    birthYear = [result[1] for result in results]
-    nameFirst = [result[2] for result in results]
-    BLat = [result[3] for result in results]
-    BLng = [result[4] for result in results]
-    birthCountry = [result[5] for result in results]
-    deathYear = [result[6] for result in results]
-    birthCity = [result[7] for result in results]
-    Flag = [result[8] for result in results]
-    # deathCity = [result[9] for result in results]
-    # deathCountry = [result[10] for result in results]
-    # print(nameLast)
-    # print(latitude)
-    # print(longitude)
-    
-    # baseball_dict = {
-    #     "nameLast": nameLast, "birthYear": birthYear, "latitude": latitude, 
-    #     "longitude":longitude
-    # }
     return jsonify([list(row) for row in results])
 
 @app.route("/deathYear")
@@ -130,16 +119,6 @@ def stats_data2():
         BaseballDeath.flags, BaseballDeath.deathCity, BaseballDeath.deathCountry).\
         order_by(BaseballDeath.deathYear.desc()).\
         limit(20000).all()
-
-    # Create lists from the query results
-    latitude = [result[3] for result in results2]
-    longitude = [result[4] for result in results2]
-    country_iso_code = [result[5] for result in results2]
-    deathYear = [result[6] for result in results2]
-    flags = [result[7] for result in results2]
-    deathCity = [result[8] for result in results2]
-    deathCountry = [result[9] for result in results2]
-    
     
     return jsonify([list(row) for row in results2])
 
@@ -150,12 +129,6 @@ def graph_data():
         Graph.height, Graph.weight).\
         order_by(Graph.count.desc()).\
         limit(300).all()
-  
-    year = [result[0] for result in results3]
-    country = [result[1] for result in results3]
-    count = [result[2] for result in results3]
-    height = [result[3] for result in results3]
-    weight = [result[4] for result in results3]
 
     return jsonify([list(row) for row in results3])
 
