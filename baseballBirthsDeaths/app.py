@@ -33,7 +33,7 @@ db = SQLAlchemy(app)
 
 class Graph(db.Model):
     __bind_key__ = 'combined_db2'
-    __tablename__= 'final6'
+    __tablename__ = 'final6'
     
     id = db.Column(db.Integer, primary_key=True)
     year = db.Column(db.Integer)
@@ -47,7 +47,7 @@ class Graph(db.Model):
 
 class BaseballDeath(db.Model):
     __bind_key__ = 'combined_db'
-    __tablename__= 'final2'
+    __tablename__ = 'final2'
     
     id = db.Column(db.Integer, primary_key=True)
     birthYear = db.Column(db.Integer)
