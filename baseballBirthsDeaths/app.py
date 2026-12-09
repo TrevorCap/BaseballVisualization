@@ -7,7 +7,17 @@ app = Flask(__name__)
 
 DB_DIR = Path(__file__).resolve().parent / "db"
 
-# The database URI
+# Verify that the required databases exist.
+for filename in (
+    "data.sqlite",
+    "baseballDeath.sqlite",
+    "graphdb.sqlite",
+):
+    if not (DB_DIR / filename).is_file():
+        raise FileNotFoundError(
+            f"Required database not found: {DB_DIR / filename}"
+        )
+
 app.config["SQLALCHEMY_DATABASE_URI"] = (
     f"sqlite:///{DB_DIR / 'data.sqlite'}"
 )
@@ -28,12 +38,12 @@ class Graph(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     year = db.Column(db.Integer)
     country = db.Column(db.String)
-    count = db.Column(db.String)
+    count = db.Column(db.Integer)
     height = db.Column(db.Float)
     weight = db.Column(db.Float)
 
     def __repr__(self):
-        return '<Graph %r>' % (self.name)
+        return f"<Graph year={self.year} country={self.country}>"
 
 class BaseballDeath(db.Model):
     __bind_key__ = 'combined_db'
@@ -53,7 +63,11 @@ class BaseballDeath(db.Model):
     deathCountry = db.Column(db.String)
 
     def __repr__(self):
-        return '<BaseballDeath %r>' % (self.name)
+        return (
+            f"<{type(self).__name__} "
+            f"id={self.id} "
+            f"player={self.nameFirst} {self.nameLast}>"
+            )
 
 class Baseball(db.Model):
     __tablename__ = 'deploy1'
@@ -73,7 +87,11 @@ class Baseball(db.Model):
     
 
     def __repr__(self):
-        return '<Baseball %r>' % (self.name)
+        return (
+            f"<{type(self).__name__} "
+            f"id={self.id} "
+            f"player={self.nameFirst} {self.nameLast}>"
+            )
 
 @app.route("/")
 def home():
@@ -84,8 +102,8 @@ def home():
 def stats_data():
     """Return player birthplace data."""
 
-    results = (
-        db.session.query(
+    stmt = (
+        select(
             Baseball.birthYear,
             Baseball.nameFirst,
             Baseball.nameLast,
@@ -96,41 +114,67 @@ def stats_data():
             Baseball.birthCity,
             Baseball.Flag,
         )
-        .filter(
-            Baseball.BLat.is_not(None),
-            Baseball.BLng.is_not(None),
+        .where(
             Baseball.BLat.between(-90, 90),
             Baseball.BLng.between(-180, 180),
         )
         .order_by(Baseball.birthYear.desc())
-        .all()
     )
+
+    results = db.session.execute(stmt).all()
 
     return jsonify([list(row) for row in results])
 
 @app.route("/deathYear")
 def stats_data2():
-    """Return deathYear"""
-    #get entire table, and print everything using "results"
-    #match return (result) with original csv to see if everything will print
-    # Query for the necessary data
-    results2 = db.session.query(BaseballDeath.birthYear, BaseballDeath.nameFirst, BaseballDeath.nameLast, 
-        BaseballDeath.latitude, BaseballDeath.longitude, BaseballDeath.country_iso_code, BaseballDeath.deathYear,
-        BaseballDeath.flags, BaseballDeath.deathCity, BaseballDeath.deathCountry).\
-        order_by(BaseballDeath.deathYear.desc()).\
-        limit(20000).all()
-    
-    return jsonify([list(row) for row in results2])
+    """Return player death-place data."""
+
+    stmt = (
+        select(
+            BaseballDeath.birthYear,
+            BaseballDeath.nameFirst,
+            BaseballDeath.nameLast,
+            BaseballDeath.latitude,
+            BaseballDeath.longitude,
+            BaseballDeath.country_iso_code,
+            BaseballDeath.deathYear,
+            BaseballDeath.flags,
+            BaseballDeath.deathCity,
+            BaseballDeath.deathCountry,
+        )
+        .where(
+            BaseballDeath.latitude.between(-90, 90),
+            BaseballDeath.longitude.between(-180, 180),
+        )
+        .order_by(BaseballDeath.deathYear.desc())
+        .limit(20000)
+    )
+
+    results = db.session.execute(stmt).all()
+
+    return jsonify([list(row) for row in results])
 
 @app.route("/graph")
 def graph_data():
+    """Return aggregated player height and weight data."""
 
-    results3 = db.session.query(Graph.year, Graph.country, Graph.count, 
-        Graph.height, Graph.weight).\
-        order_by(Graph.count.desc()).\
-        limit(300).all()
+    stmt = (
+        select(
+            Graph.year,
+            Graph.country,
+            Graph.count,
+            Graph.height,
+            Graph.weight,
+        )
+        .order_by(
+            Graph.count.cast(db.Integer).desc()
+        )
+        .limit(300)
+    )
 
-    return jsonify([list(row) for row in results3])
+    results = db.session.execute(stmt).all()
+
+    return jsonify([list(row) for row in results])
 
 @app.route("/sources")
 def sources():
@@ -139,4 +183,4 @@ def sources():
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run()
