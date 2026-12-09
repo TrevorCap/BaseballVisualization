@@ -1,14 +1,20 @@
+from pathlib import Path
 from flask import Flask, render_template, jsonify
 from flask_sqlalchemy import SQLAlchemy
 
 app = Flask(__name__)
 
+DB_DIR = Path(__file__).resolve().parent / "db"
+
 # The database URI
-app.config['SQLALCHEMY_DATABASE_URI'] = "sqlite:///db/data.sqlite"
-app.config['SQLALCHEMY_BINDS'] = {
-    "combined_db":"sqlite:///db/baseballDeath.sqlite",
-    "combined_db2":"sqlite:///db/graphdb.sqlite"
-    }
+app.config["SQLALCHEMY_DATABASE_URI"] = (
+    f"sqlite:///{DB_DIR / 'data.sqlite'}"
+)
+
+app.config["SQLALCHEMY_BINDS"] = {
+    "combined_db": f"sqlite:///{DB_DIR / 'baseballDeath.sqlite'}",
+    "combined_db2": f"sqlite:///{DB_DIR / 'graphdb.sqlite'}",
+}
 
 db = SQLAlchemy(app)
 
@@ -68,16 +74,6 @@ class Baseball(db.Model):
     def __repr__(self):
         return '<Baseball %r>' % (self.name)
 
-
-# Create database tables
-@app.before_first_request
-def setup():
-    print("set up")# Recreate database each time for demo
-    # db.drop_all()
-    db.create_all()
-    db.create_all(bind='combined_db')
-
-
 @app.route("/")
 def home():
     """Render Home Page."""
@@ -94,7 +90,12 @@ def stats_data():
         Baseball.BLat, Baseball.BLng, Baseball.birthCountry, Baseball.deathYear,
         Baseball.birthCity, Baseball.Flag).\
         order_by(Baseball.birthYear.desc()).\
-        filter(Baseball.BLat != '').all()
+        .filter(
+            Baseball.BLat.is_not(None),
+            Baseball.BLng.is_not(None),
+            Baseball.BLat.between(-90, 90),
+            Baseball.BLng.between(-180, 180),
+        ).all()
 
     # Create lists from the query results
     nameLast = [result[0] for result in results]
@@ -116,7 +117,7 @@ def stats_data():
     #     "nameLast": nameLast, "birthYear": birthYear, "latitude": latitude, 
     #     "longitude":longitude
     # }
-    return jsonify(results)
+    return jsonify([list(row) for row in results])
 
 @app.route("/deathYear")
 def stats_data2():
@@ -131,9 +132,6 @@ def stats_data2():
         limit(20000).all()
 
     # Create lists from the query results
-    nameLast = [result[0] for result in results2]
-    birthYear = [result[1] for result in results2]
-    nameFirst = [result[2] for result in results2]
     latitude = [result[3] for result in results2]
     longitude = [result[4] for result in results2]
     country_iso_code = [result[5] for result in results2]
@@ -143,7 +141,7 @@ def stats_data2():
     deathCountry = [result[9] for result in results2]
     
     
-    return jsonify(results2)
+    return jsonify([list(row) for row in results2])
 
 @app.route("/graph")
 def graph_data():
@@ -159,7 +157,7 @@ def graph_data():
     height = [result[3] for result in results3]
     weight = [result[4] for result in results3]
 
-    return jsonify(results3)
+    return jsonify([list(row) for row in results3])
 
 @app.route("/sources")
 def sources():
